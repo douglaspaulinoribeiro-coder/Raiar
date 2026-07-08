@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Contagem de Estoque · Raiar Orgânicos</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root{
+    --marinho:#254D69;
+    --marinho-d:#1a3850;
+    --azul:#5CDCF2;
+    --amarelo:#FFD043;
+    --rosa:#FFA385;
+    --terra:#F2A15E;
+    --bg:#F4F6F7;
+    --card:#FFFFFF;
+    --ink:#1E2B33;
+    --muted:#6B7B84;
+    --line:#E1E7EA;
+    --danger:#D96A5C;
+    --ok:#3E8E63;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:'Trebuchet MS','Segoe UI',Arial,sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    padding-bottom:96px;
+    min-height:100vh;
+  }
+  header{
+    background:linear-gradient(135deg,var(--marinho) 0%,var(--marinho-d) 100%);
+    color:#fff;
+    padding:18px 16px 22px;
+    border-bottom-left-radius:20px;
+    border-bottom-right-radius:20px;
+    box-shadow:0 4px 14px rgba(0,0,0,.15);
+  }
+  header .eyebrow{
+    font-size:11px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    color:var(--azul);
+    font-weight:700;
+    margin-bottom:2px;
+  }
+  header h1{
+    margin:0;
+    font-size:20px;
+    font-weight:700;
+  }
+  .wrap{ padding:14px; max-width:640px; margin:0 auto; }
+  .card{
+    background:var(--card);
+    border-radius:var(--radius);
+    padding:14px;
+    margin-bottom:12px;
+    box-shadow:0 1px 3px rgba(30,43,51,.08);
+    border:1px solid var(--line);
+  }
+  .card h2{
+    font-size:13px;
+    text-transform:uppercase;
+    letter-spacing:.6px;
+    color:var(--marinho);
+    margin:0 0 10px;
+    font-weight:700;
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .row2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  label{
+    display:block;
+    font-size:12px;
+    color:var(--muted);
+    margin-bottom:4px;
+    font-weight:600;
+  }
+  select, input[type="text"], input[type="number"], input[type="date"]{
+    width:100%;
+    padding:11px 10px;
+    border-radius:10px;
+    border:1.5px solid var(--line);
+    font-size:16px;
+    font-family:inherit;
+    background:#fff;
+    color:var(--ink);
+    margin-bottom:10px;
+  }
+  select:focus, input:focus{
+    outline:none;
+    border-color:var(--marinho);
+  }
+  .field{position:relative;}
+  .sku-results{
+    position:absolute;
+    left:0; right:0; top:100%;
+    background:#fff;
+    border:1.5px solid var(--line);
+    border-top:none;
+    border-radius:0 0 10px 10px;
+    max-height:260px;
+    overflow-y:auto;
+    z-index:20;
+    box-shadow:0 8px 16px rgba(0,0,0,.12);
+    display:none;
+  }
+  .sku-results.show{ display:block; }
+  .sku-opt{
+    padding:10px 12px;
+    font-size:14px;
+    border-bottom:1px solid var(--line);
+    cursor:pointer;
+    line-height:1.3;
+  }
+  .sku-opt:last-child{ border-bottom:none; }
+  .sku-opt:active, .sku-opt.hover{ background:#EAF6FA; }
+  .sku-opt .cod{ font-weight:700; color:var(--marinho); }
+  .tag{
+    display:inline-block;
+    font-size:11px;
+    font-weight:700;
+    padding:3px 8px;
+    border-radius:100px;
+    background:#EAF6FA;
+    color:var(--marinho);
+    margin-top:2px;
+  }
+  .selected-sku{
+    display:none;
+    background:#EAF6FA;
+    border:1.5px solid var(--azul);
+    border-radius:10px;
+    padding:10px 12px;
+    margin-bottom:10px;
+    font-size:13px;
+  }
+  .selected-sku.show{ display:block; }
+  .selected-sku .name{ font-weight:700; color:var(--marinho-d); }
+  .selected-sku .clear-sku{
+    float:right; color:var(--danger); font-weight:700; cursor:pointer; font-size:12px;
+  }
+  .btn{
+    display:block;
+    width:100%;
+    padding:14px;
+    border:none;
+    border-radius:12px;
+    font-size:15px;
+    font-weight:700;
+    font-family:inherit;
+    cursor:pointer;
+    text-align:center;
+  }
+  .btn-primary{ background:var(--marinho); color:#fff; }
+  .btn-primary:active{ background:var(--marinho-d); }
+  .btn-amarelo{ background:var(--amarelo); color:var(--marinho-d); }
+  .btn-outline{ background:#fff; color:var(--marinho); border:1.5px solid var(--marinho); }
+  .btn-ghost{ background:transparent; color:var(--danger); font-weight:600; font-size:13px; padding:6px; }
+  .item{
+    background:#fff;
+    border:1px solid var(--line);
+    border-left:5px solid var(--azul);
+    border-radius:10px;
+    padding:10px 12px;
+    margin-bottom:8px;
+    position:relative;
+  }
+  .item.avariada{ border-left-color:var(--rosa); }
+  .item .top{ display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+  .item .desc{ font-size:13.5px; font-weight:700; color:var(--marinho-d); line-height:1.3; }
+  .item .meta{ font-size:12px; color:var(--muted); margin-top:3px; }
+  .item .qtd{ font-size:20px; font-weight:800; color:var(--marinho); white-space:nowrap; }
+  .item .del{ color:var(--danger); font-size:18px; cursor:pointer; padding:2px 6px; line-height:1; }
+  .empty{
+    text-align:center; color:var(--muted); font-size:13px; padding:24px 10px;
+  }
+  .footer-bar{
+    position:fixed; bottom:0; left:0; right:0;
+    background:#fff;
+    border-top:1px solid var(--line);
+    padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+    box-shadow:0 -4px 14px rgba(0,0,0,.08);
+  }
+  .footer-inner{ max-width:640px; margin:0 auto; }
+  .totals{
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:13px; color:var(--muted); margin-bottom:8px;
+  }
+  .totals b{ color:var(--ink); font-size:15px; }
+  .export-row{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .badge-count{
+    background:var(--terra); color:#fff; border-radius:100px;
+    font-size:11px; padding:1px 8px; margin-left:6px; font-weight:700;
+  }
+  .toast{
+    position:fixed; top:14px; left:50%; transform:translateX(-50%);
+    background:var(--marinho-d); color:#fff; padding:10px 18px;
+    border-radius:100px; font-size:13px; font-weight:600;
+    box-shadow:0 6px 16px rgba(0,0,0,.2);
+    z-index:100; opacity:0; pointer-events:none; transition:opacity .25s, transform .25s;
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(4px); }
+  .small-note{ font-size:11.5px; color:var(--muted); margin-top:-4px; margin-bottom:8px; }
+  .icon-btn-row{ display:flex; gap:8px; margin-bottom:10px; }
+  .icon-btn-row .btn{ flex:1; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Raiar Orgânicos · Operações</div>
+  <h1>Contagem de Estoque</h1>
+</header>
+
+<div class="wrap">
+
+  <div class="card">
+    <h2>📋 Dados da Contagem</h2>
+    <div class="row2">
+      <div>
+        <label>Data Inventário</label>
+        <input type="date" id="dataInventario">
+      </div>
+      <div>
+        <label>Origem</label>
+        <select id="origem"></select>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>➕ Adicionar Item</h2>
+
+    <label>Tipo Produto (buscar por código ou descrição)</label>
+    <div class="field">
+      <input type="text" id="skuSearch" placeholder="Ex: 3829 ou GRANDE BLISTER" autocomplete="off">
+      <div class="sku-results" id="skuResults"></div>
+    </div>
+
+    <div class="selected-sku" id="selectedSkuBox">
+      <span class="clear-sku" id="clearSku">trocar ✕</span>
+      <div class="name" id="selectedSkuName"></div>
+      <span class="tag" id="selectedSkuTamanho"></span>
+    </div>
+
+    <label>Quantidade (Cxs)</label>
+    <input type="number" id="qtdCxs" min="0" inputmode="numeric" placeholder="0">
+
+    <div class="row2">
+      <div>
+        <label>Lote (apenas número)</label>
+        <input type="number" id="loteNumero" min="0" inputmode="numeric" placeholder="Ex: 26">
+      </div>
+      <div>
+        <label>Data Postura</label>
+        <input type="date" id="dataPostura">
+      </div>
+    </div>
+    <div class="small-note" id="lotePreview">Lote gerado: —</div>
+
+    <button class="btn btn-primary" id="addItemBtn">Adicionar à contagem</button>
+  </div>
+
+  <div class="card">
+    <h2>📦 Itens contados <span class="badge-count" id="itemCount">0</span></h2>
+    <div id="itemsList"><div class="empty">Nenhum item adicionado ainda.</div></div>
+  </div>
+
+</div>
+
+<div class="footer-bar">
+  <div class="footer-inner">
+    <div class="totals">
+      <span>Total de caixas contadas</span>
+      <b id="totalCxs">0</b>
+    </div>
+    <div class="export-row">
+      <button class="btn btn-amarelo" id="exportExcel">⬇ Gerar Excel</button>
+      <button class="btn btn-outline" id="exportPdf">⬇ Gerar PDF</button>
+    </div>
+    <button class="btn" id="shareWhats" style="margin-top:8px; background:#25D366; color:#fff;">📲 Compartilhar Excel + PDF no WhatsApp</button>
+    <button class="btn btn-ghost" id="clearAll" style="margin-top:6px;">Limpar contagem e começar novo inventário</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const PRODUTOS = [
+"10043-CAIXA (240)-GRANDE OBA-10 UNIDADES",
+"10044-CAIXA (240)-GRANDE BLISTER OBA-20 UNIDADES",
+"10735-OLEO -DOURAR ORGÂNICOS - ÓLEO DE SOJA REFINADO ORGÂNICO 900ML - CX C/ 20-20 UNIDADES",
+"10775-CAIXA (240)-GRANDE BENASSI-10 UNIDADES",
+"10776-CAIXA (240)-GRANDE CARREFOUR BIO-10 UNIDADES",
+"11744-CAIXA (240)-GRANDE BLISTER-30 UNIDADES",
+"11745-CAIXA (240)-MEDIO BLISTER-30 UNIDADES",
+"11793-BLISTER-GRANDE-30 UNIDADES",
+"11795-BLISTER-MEDIO-30 UNIDADES",
+"12203-CAIXA (270)-GRANDE-18 UNIDADES",
+"12208-CAIXA (240)-GRANDE BLISTER SITIO VERDE-20 UNIDADES",
+"1444-ESTOJO-GRANDE-10 UNIDADES",
+"1454-ESTOJO-JUMBO-10 UNIDADES",
+"2076-CAIXA 360-OVOS CAIPIRAS INDUSTRIAL-30 UNIDADES",
+"3596-CAIXA (240)-JUMBO-30 UNIDADES",
+"3826-CAIXA (360)-GRANDE-30 UNIDADES",
+"3827-CAIXA (360)-JUMBO-30 UNIDADES",
+"3829-CAIXA (90)-GRANDE-6 UNIDADES",
+"3938-CAIXA (240)-GRANDE (CAIP.)-10 UNIDADES",
+"4718-CAIXA (360)-OVOS ORGÂNICOS (CAIXA 360 UN) -30 UNIDADES",
+"4998-CAIXA (240)-JUMBO-10 UNIDADES",
+"5000-CAIXA (240)-PEQUENO-10 UNIDADES",
+"5001-ESTOJO-MEDIO-10 UNIDADES",
+"5002-CAIXA (240)-MEDIO-10 UNIDADES",
+"5004-CAIXA (240)-MEDIO BLISTER-20 UNIDADES",
+"5007-CAIXA (360)-MEDIO-30 UNIDADES",
+"5008-CAIXA (240)-GRANDE BLISTER-20 UNIDADES",
+"5184-CAIXA (240)-GRANDE NHT-10 UNIDADES",
+"5447-CAIXA (240)-GRANDE MAMBO-10 UNIDADES",
+"5614-CAIXA (240)- GRANDE BLISTER SAM'S-20 UNIDADES",
+"6059-CAIXA (240)-GRANDE RAÍZS-10 UNIDADES",
+"6295-CAIXA (120)-GRANDE TAEQ-10 UNIDADES",
+"6356-CAIXA (240)-GRANDE BLISTER NHT-20 UNIDADES",
+"8496-CAIXA (240)-PEQUENO BLISTER-20 UNIDADES",
+"9876-CAIXA (240)-GRANDE BLISTER TAEQ-20 UNIDADES"
+];
+const ORIGENS = ["CD - SP","FAZENDA"];
+
+function detectTamanho(desc){
+  const d = desc.toUpperCase();
+  if(d.includes("JUMBO")) return "JUMBO";
+  if(d.includes("GRANDE")) return "GRANDE";
+  if(d.includes("MEDIO")) return "MEDIO";
+  if(d.includes("PEQUENO")) return "PEQUENO";
+  return "";
+}
+function codOf(desc){ return desc.split("-")[0]; }
+
+let state = { origem:"CD - SP", dataInventario:"", items:[] };
+let selectedProduto = null;
+
+const $ = id => document.getElementById(id);
+
+function toast(msg){
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"), 1800);
+}
+
+function todayISO(){
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,'0');
+  const day = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+
+async function loadDraft(){
+  try{
+    const r = await window.storage.get('inventario_draft', false);
+    if(r && r.value){
+      const parsed = JSON.parse(r.value);
+      state = Object.assign(state, parsed);
+    }
+  }catch(e){ /* no draft yet */ }
+  if(!state.dataInventario) state.dataInventario = todayISO();
+  if(!state.origem) state.origem = "CD - SP";
+}
+
+async function saveDraft(){
+  try{
+    await window.storage.set('inventario_draft', JSON.stringify(state), false);
+  }catch(e){ console.error('Falha ao salvar rascunho', e); }
+}
+
+function renderOrigem(){
+  const sel = $("origem");
+  sel.innerHTML = ORIGENS.map(o=>`<option value="${o}" ${o===state.origem?'selected':''}>${o}</option>`).join('');
+  sel.onchange = ()=>{ state.origem = sel.value; saveDraft(); };
+}
+
+function renderSkuResults(query){
+  const box = $("skuResults");
+  const q = query.trim().toUpperCase();
+  if(!q){ box.classList.remove('show'); box.innerHTML=''; return; }
+  const matches = PRODUTOS.filter(p => p.toUpperCase().includes(q)).slice(0,30);
+  if(matches.length===0){
+    box.innerHTML = `<div class="sku-opt" style="color:var(--muted)">Nenhum SKU encontrado</div>`;
+    box.classList.add('show');
+    return;
+  }
+  box.innerHTML = matches.map(p=>{
+    const cod = codOf(p);
+    const rest = p.slice(cod.length+1);
+    return `<div class="sku-opt" data-produto="${p.replace(/"/g,'&quot;')}"><span class="cod">${cod}</span> — ${rest}</div>`;
+  }).join('');
+  box.classList.add('show');
+  box.querySelectorAll('.sku-opt[data-produto]').forEach(el=>{
+    el.addEventListener('click', ()=>selectProduto(el.getAttribute('data-produto')));
+  });
+}
+
+function selectProduto(produto){
+  selectedProduto = produto;
+  $("skuSearch").value = "";
+  $("skuResults").classList.remove('show');
+  $("selectedSkuName").textContent = produto;
+  $("selectedSkuTamanho").textContent = detectTamanho(produto);
+  $("selectedSkuBox").classList.add('show');
+  $("qtdCxs").focus();
+}
+
+function clearSelectedProduto(){
+  selectedProduto = null;
+  $("selectedSkuBox").classList.remove('show');
+  $("skuSearch").value = "";
+}
+
+function buildLote(numero, dataPosturaISO){
+  if(!numero && numero!==0) return "";
+  if(!dataPosturaISO) return "";
+  const [y,m,d] = dataPosturaISO.split('-');
+  const yy = y.slice(2);
+  return `L${numero}.XX.${d}.${m}.${yy}`;
+}
+
+function updateLotePreview(){
+  const num = $("loteNumero").value;
+  const dp = $("dataPostura").value;
+  const lote = buildLote(num, dp);
+  $("lotePreview").textContent = "Lote gerado: " + (lote || "—");
+}
+
+function renderItems(){
+  const list = $("itemsList");
+  if(state.items.length===0){
+    list.innerHTML = '<div class="empty">Nenhum item adicionado ainda.</div>';
+  } else {
+    list.innerHTML = state.items.map((it,idx)=>{
+      return `<div class="item">
+        <div class="top">
+          <div>
+            <div class="desc">${it.produto}</div>
+            <div class="meta">${it.dataInventario.split('-').reverse().join('/')} · ${it.origem} · Lote ${it.lote || '—'} · ${it.tamanho}</div>
+          </div>
+          <div style="text-align:right">
+            <div class="qtd">${it.qtdCxs}</div>
+            <div class="del" data-idx="${idx}">✕</div>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+    list.querySelectorAll('.del').forEach(el=>{
+      el.addEventListener('click', ()=>{
+        const i = parseInt(el.getAttribute('data-idx'));
+        state.items.splice(i,1);
+        saveDraft();
+        renderAll();
+      });
+    });
+  }
+  $("itemCount").textContent = state.items.length;
+  const total = state.items.reduce((s,it)=>s+(Number(it.qtdCxs)||0),0);
+  $("totalCxs").textContent = total;
+}
+
+function renderAll(){
+  renderOrigem();
+  $("dataInventario").value = state.dataInventario;
+  renderItems();
+}
+
+function addItem(){
+  if(!selectedProduto){ toast("Selecione um Tipo Produto na busca"); return; }
+  const qtdCxs = Number($("qtdCxs").value);
+  if(!qtdCxs || qtdCxs<=0){ toast("Informe a quantidade de caixas"); return; }
+  const loteNumero = $("loteNumero").value.trim();
+  const dataPostura = $("dataPostura").value;
+  if(!loteNumero || !dataPostura){ toast("Informe o número do lote e a data de postura"); return; }
+  const lote = buildLote(loteNumero, dataPostura);
+  const tamanho = detectTamanho(selectedProduto);
+  const dataInventario = state.dataInventario;
+
+  const dupIdx = state.items.findIndex(it=>it.produto===selectedProduto && it.origem===state.origem && it.lote===lote && it.dataInventario===dataInventario);
+  if(dupIdx>=0){
+    state.items[dupIdx].qtdCxs = Number(state.items[dupIdx].qtdCxs) + qtdCxs;
+    toast("Item já existia — quantidade somada");
+  } else {
+    state.items.push({ dataInventario, origem: state.origem, produto: selectedProduto, tamanho, qtdCxs, lote });
+    toast("Item adicionado");
+  }
+
+  clearSelectedProduto();
+  $("qtdCxs").value = "";
+  $("loteNumero").value = "";
+  $("dataPostura").value = "";
+  updateLotePreview();
+  saveDraft();
+  renderAll();
+  $("skuSearch").focus();
+}
+
+function buildAOA(){
+  const header = ["Data Inventário","Origem","Tipo Produto","Tamanho","Quantidade (Cxs)","Lote"];
+  const rows = state.items.map(it=>[it.dataInventario.split('-').reverse().join('/'), it.origem, it.produto, it.tamanho, it.qtdCxs, it.lote]);
+  return [header, ...rows];
+}
+
+function buildWorkbook(){
+  const aoa = buildAOA();
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [{wch:14},{wch:9},{wch:48},{wch:9},{wch:14},{wch:18}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Contagem");
+  return wb;
+}
+
+function excelFileName(){
+  return `contagem_estoque_${state.origem.replace(/\s+/g,'')}_${state.dataInventario}.xlsx`;
+}
+
+function exportExcel(){
+  if(state.items.length===0){ toast("Adicione itens antes de exportar"); return; }
+  const wb = buildWorkbook();
+  XLSX.writeFile(wb, excelFileName());
+  toast("Excel gerado");
+}
+
+async function shareExcelWhatsApp(){
+  if(state.items.length===0){ toast("Adicione itens antes de exportar"); return; }
+
+  const wb = buildWorkbook();
+  const xlsxBuffer = XLSX.write(wb, { bookType:'xlsx', type:'array' });
+  const xlsxBlob = new Blob([xlsxBuffer], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const xlsxFile = new File([xlsxBlob], excelFileName(), { type: xlsxBlob.type });
+
+  const pdfDoc = buildPdfDoc();
+  const pdfBlob = pdfDoc.output('blob');
+  const pdfFile = new File([pdfBlob], pdfFileName(), { type:'application/pdf' });
+
+  const files = [xlsxFile, pdfFile];
+
+  let canShareMulti = false, canShareSingle = false;
+  try{ canShareMulti = !!(navigator.canShare && navigator.canShare({ files })); }catch(e){}
+  try{ canShareSingle = !!(navigator.canShare && navigator.canShare({ files:[xlsxFile] })); }catch(e){}
+
+  if(!navigator.share || (!canShareMulti && !canShareSingle)){
+    XLSX.writeFile(wb, excelFileName());
+    pdfDoc.save(pdfFileName());
+    toast("Compartilhamento de arquivo não é permitido aqui — Excel e PDF foram baixados");
+    return;
+  }
+
+  if(canShareMulti){
+    try{
+      await navigator.share({
+        files,
+        title:'Contagem de Estoque',
+        text:`Contagem de estoque — ${state.origem} — ${state.dataInventario.split('-').reverse().join('/')}`
+      });
+    }catch(err){
+      if(err.name !== 'AbortError'){
+        XLSX.writeFile(wb, excelFileName());
+        pdfDoc.save(pdfFileName());
+        toast(`Não foi possível compartilhar (${err.name}) — arquivos baixados`);
+      }
+    }
+  } else if(canShareSingle){
+    XLSX.writeFile(wb, excelFileName());
+    pdfDoc.save(pdfFileName());
+    try{
+      await navigator.share({ files:[xlsxFile], title:'Contagem de Estoque' });
+    }catch(err){ /* usuário cancelou ou não suportado, arquivos já baixados */ }
+    toast("Seu aparelho só compartilha 1 arquivo por vez — os dois foram baixados");
+  } else {
+    XLSX.writeFile(wb, excelFileName());
+    pdfDoc.save(pdfFileName());
+    toast("Seu navegador não permite compartilhar direto — Excel e PDF foram baixados, envie manualmente pelo WhatsApp");
+  }
+}
+
+function pdfFileName(){
+  return `contagem_estoque_${state.origem.replace(/\s+/g,'')}_${state.dataInventario}.pdf`;
+}
+
+function buildPdfDoc(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation:'landscape', unit:'pt' });
+
+  doc.setFillColor(37,77,105);
+  doc.rect(0,0,842,50,'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(16);
+  doc.text("Raiar Orgânicos — Contagem de Estoque", 24, 30);
+
+  doc.setTextColor(30,43,51);
+  doc.setFontSize(10);
+  const dataStr = state.dataInventario ? state.dataInventario.split('-').reverse().join('/') : '';
+  doc.text(`Origem: ${state.origem}      Data Inventário: ${dataStr}      Gerado em: ${new Date().toLocaleString('pt-BR')}`, 24, 66);
+
+  const totalCxs = state.items.reduce((s,it)=>s+(Number(it.qtdCxs)||0),0);
+
+  const body = state.items.map(it=>[
+    it.dataInventario.split('-').reverse().join('/'), it.origem, it.produto, it.tamanho, it.qtdCxs, it.lote||'—'
+  ]);
+
+  doc.autoTable({
+    startY: 80,
+    head: [["Data Inventário","Origem","Tipo Produto","Tamanho","Qtd (Cxs)","Lote"]],
+    body: body,
+    styles:{ fontSize:8.5, cellPadding:4 },
+    headStyles:{ fillColor:[37,77,105], textColor:255 },
+    alternateRowStyles:{ fillColor:[244,246,247] },
+    columnStyles:{ 2:{cellWidth:260} },
+    foot:[["","","","Total", totalCxs, ""]],
+    footStyles:{ fillColor:[255,208,67], textColor:[26,56,80], fontStyle:'bold' }
+  });
+
+  return doc;
+}
+
+function exportPdf(){
+  if(state.items.length===0){ toast("Adicione itens antes de exportar"); return; }
+  const doc = buildPdfDoc();
+  doc.save(pdfFileName());
+  toast("PDF gerado");
+}
+
+$("skuSearch").addEventListener('input', e=>renderSkuResults(e.target.value));
+$("skuSearch").addEventListener('focus', e=>{ if(e.target.value) renderSkuResults(e.target.value); });
+document.addEventListener('click', e=>{
+  if(!e.target.closest('.field')) $("skuResults").classList.remove('show');
+});
+$("clearSku").addEventListener('click', clearSelectedProduto);
+$("dataInventario").addEventListener('change', e=>{ state.dataInventario = e.target.value; saveDraft(); });
+$("loteNumero").addEventListener('input', updateLotePreview);
+$("dataPostura").addEventListener('change', updateLotePreview);
+$("addItemBtn").addEventListener('click', addItem);
+$("exportExcel").addEventListener('click', exportExcel);
+$("exportPdf").addEventListener('click', exportPdf);
+$("shareWhats").addEventListener('click', shareExcelWhatsApp);
+$("clearAll").addEventListener('click', ()=>{
+  if(confirm("Isso vai apagar todos os itens contados nesta sessão. Confirma?")){
+    state = { origem: "CD - SP", dataInventario: todayISO(), items: [] };
+    saveDraft();
+    renderAll();
+    toast("Contagem reiniciada");
+  }
+});
+
+(async function init(){
+  await loadDraft();
+  renderAll();
+})();
+</script>
+</body>
+</html>
